@@ -1,0 +1,44 @@
+[
+  {
+    "id": "deepseek-deepseek-v4-pro",
+    "keptBefore": [
+      "off",
+      "low",
+      "high",
+      "max"
+    ],
+    "incoming": [
+      "off",
+      "high",
+      "xhigh"
+    ],
+    "merged": [
+      "off",
+      "low",
+      "high",
+      "xhigh",
+      "max"
+    ]
+  },
+  {
+    "id": "deepseek-deepseek-v4-flash",
+    "keptBefore": [
+      "off",
+      "low",
+      "high",
+      "max"
+    ],
+    "incoming": [
+      "off",
+      "high",
+      "xhigh"
+    ],
+    "merged": [
+      "off",
+      "low",
+      "high",
+      "xhigh",
+      "max"
+    ]
+  }
+]
