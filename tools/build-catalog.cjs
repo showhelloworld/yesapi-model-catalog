@@ -60,6 +60,35 @@ const LEVEL_ORDER = ['off', ...LEVELS]
 const OFF_WORDS = new Set(['none', 'off', 'disabled', 'no', 'false', 'omit'])
 
 /**
+ * 明确"不是聊天推理模型"的功能词。
+ *
+ * 为什么需要白名单，而不是直接信 `reasoning:false`
+ * -------------------------------------------------
+ * models.dev 里的 `reasoning` 字段由**各家 provider 自行填写**，质量参差。
+ * 实测：`grok-4` 被 helicone / llmgateway 标成 `reasoning:false`，但 Grok 4
+ * 明明支持推理。若照单全收，客户端会**删掉本该有的思考强度菜单** ——
+ * 这正是要修的 bug。
+ *
+ * 漏标的代价（退回内置目录判断）远小于误标的代价（菜单凭空消失），
+ * 所以 nonReasoning 只收"从名字就能看出不可能有推理档位"的模型。
+ */
+const NON_REASONING_PATTERNS = [
+  /embed/i, /-embed$/, /\bbge-/, /\be5-/, /jina-embed/,
+  /whisper/, /transcrib/, /\btts\b/, /text-to-speech/, /speech/,
+  /rerank/, /moderation/, /\bguard\b/, /-guard-/,
+  /dall-e/, /dalle/, /gpt-image/, /stable-diffusion/, /-image\b/, /image-gen/,
+  /sora/, /\bveo\b/, /kling/, /lyria/, /suno/, /-video\b/, /video-gen/,
+  /-audio\b/, /voice/, /\bocr\b/, /-vision-only/,
+]
+
+/** id 是否像"非推理模型"（只看名字）。 */
+function looksNonReasoning(id) {
+  const s = String(id || '').toLowerCase()
+  return NON_REASONING_PATTERNS.some((re) => re.test(s))
+}
+
+
+/**
  * 归一化模型 id —— 生成器与插件**必须用同一套规则**。
  *
  *   1. 小写、去空白
@@ -109,18 +138,20 @@ function readCacheOrFetch(file, url) {
   })
 }
 
-/** OpenRouter → [{id, canonical, levels, reasoning}] */
+/** OpenRouter → [{id, canonical, levels, reasoning, known}] */
 function fromOpenRouter(payload) {
   const rows = []
   for (const m of payload?.data || []) {
     const id = String(m.id || '')
     if (!id) continue
-    const r = m.reasoning || {}
+    const r = m.reasoning
+    // OpenRouter 语义：reasoning 字段**存在** = 支持推理（哪怕没列档位）；
+    // 字段缺失 = 未标注（≠ 不支持）。只有其余信息能佐证时才当非推理。
     rows.push({
       id,
       canonical: String(m.canonical_slug || id),
-      levels: levelsFrom(r.supported_efforts || []),
-      reasoning: r.mandatory === true || Object.keys(r).length > 0,
+      levels: levelsFrom(r?.supported_efforts || []),
+      reasoning: r !== undefined && r !== null ? true : undefined,
     })
   }
   return rows
@@ -139,7 +170,8 @@ function fromModelsDev(payload) {
         providerId: `${prov}/${mid}`,
         canonical: String(m.canonical_model_id || mid),
         levels: levelsFrom(effortWords),
-        reasoning: m.reasoning === true,
+        // models.dev 的 reasoning 是显式布尔，可信
+        reasoning: typeof m.reasoning === 'boolean' ? m.reasoning : undefined,
       })
     }
   }
@@ -157,6 +189,8 @@ function main() {
     const models = {}          // 归一 id → 档位数组
     const nonReasoning = new Set()
     const conflicts = []
+    /** OpenRouter 标了"支持推理"的归一 id：用来压过 models.dev 的 false */
+    const openRouterReasoning = new Set()
 
     /** 写入档位；同 key 冲突时取档位更全的（并集），并记录。 */
     const put = (id, levels) => {
@@ -174,15 +208,23 @@ function main() {
     // ① OpenRouter 优先：先把它的档位铺满
     for (const r of fromOpenRouter(or)) {
       if (r.levels) put(r.canonical, r.levels)
-      else if (!r.reasoning) nonReasoning.add(normalizeId(r.canonical))
+      if (r.reasoning === true) openRouterReasoning.add(normalizeId(r.canonical))
     }
     // ② models.dev 补：仅当该 key 还没有档位时才用它的档位（避免拉低 OpenRouter 精度）
     for (const r of fromModelsDev(md)) {
       if (r.levels) {
         const key = normalizeId(r.canonical)
         if (key && !models[key]) put(r.canonical, r.levels)
-      } else if (!r.reasoning) {
-        nonReasoning.add(normalizeId(r.canonical))
+        continue
+      }
+      // 只有**同时**满足下列条件才当"非推理"，避免误删菜单：
+      //   · models.dev 明确说 false
+      //   · OpenRouter 没说它支持推理
+      //   · 名字本身就像非推理模型（embedding / tts / 图像 / 视频 …）
+      const key = normalizeId(r.canonical)
+      if (r.reasoning === false && key && !models[key] && !openRouterReasoning.has(key)
+        && looksNonReasoning(key)) {
+        nonReasoning.add(key)
       }
     }
 
