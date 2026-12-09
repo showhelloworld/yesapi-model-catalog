@@ -1,7 +1,24 @@
 {
   "schemaVersion": 2,
   "scope": "https://yesapi.online/v1",
-  "updatedAt": "2026-12-09T06:12:48.000Z",
-  "models": [],
+  "updatedAt": "2026-12-09T15:25:45.000Z",
+  "models": [
+    {
+      "id": "Qwen/Qwen3.8-27B",
+      "api": "openai-completions",
+      "status": "adjustable",
+      "efforts": {
+        "low": "low",
+        "medium": "medium",
+        "xhigh": "xhigh"
+      },
+      "sources": [
+        {
+          "kind": "huggingface-model-card",
+          "ref": "https://huggingface.co/Qwen/Qwen3.8-27B#reasoning-effort"
+        }
+      ]
+    }
+  ],
   "aliases": []
 }
