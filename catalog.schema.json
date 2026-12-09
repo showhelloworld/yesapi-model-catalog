@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/showhelloworld/yesapi-model-catalog/main/catalog.schema.json",
+  "title": "YesAPI Model Catalog",
+  "description": "模型思考强度档位清单。客户端读取后据此决定模型选择器里显示哪些推理等级。",
+  "type": "object",
+  "required": ["schemaVersion", "updatedAt", "models"],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "description": "结构版本号。客户端遇到不认识的大版本应忽略本文件。",
+      "const": 1
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "生成时间（ISO 8601，UTC）"
+    },
+    "sources": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "数据来源标识"
+    },
+    "stats": {
+      "type": "object",
+      "properties": {
+        "models": { "type": "integer" },
+        "nonReasoning": { "type": "integer" },
+        "conflicts": { "type": "integer" }
+      }
+    },
+    "models": {
+      "type": "object",
+      "description": "归一化模型 id → 档位数组。档位按 minimal<low<medium<high<xhigh<max 排序，off 在最前。",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"]
+        },
+        "minItems": 1,
+        "uniqueItems": true
+      }
+    },
+    "nonReasoning": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "明确不支持推理的归一化模型 id；客户端不应显示思考强度菜单。"
+    }
+  }
+}
