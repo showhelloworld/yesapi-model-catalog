@@ -1,0 +1,8 @@
+{
+  "Qwen/Qwen3.8-27B": ["low","medium","xhigh"],
+  "Qwen/Qwen3.8-Flash-Next": ["low","medium","xhigh"],
+  "glm-5.3": ["low","high","max"],
+  "glm-5.3-flash": ["low","high","max"],
+  "kimi-k3": ["low","high","max"],
+  "kimi-k3.1-pro": ["low","high","max"]
+}
